@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>Trading Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --bg:#0d1117; --card:#161b22; --text:#e6edf3;
+}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text);}
+
+/* Sidebar left */
+.sidebar{
+  position:fixed; top:0; left:0; height:100%; width:220px;
+  background:#010409; padding:10px; transform:translateX(-100%);
+  transition:0.3s; z-index:1000;
+}
+.sidebar.show{transform:translateX(0);}
+.sidebar button{
+  display:block; width:100%; margin:5px 0; padding:10px;
+  background:#21262d; color:#fff; border:none; cursor:pointer; border-radius:4px;
+}
+#toggleSidebar{
+  position:fixed; top:10px; left:10px; padding:10px; background:#21262d; color:#fff;
+  border:none; cursor:pointer; border-radius:4px; z-index:1100;
+}
+
+/* Main content */
+.main{margin-left:0; padding:15px; transition:0.3s;}
+.main.shifted{margin-left:230px;}
+
+/* Sections */
+.section{display:none;}
+.section.active{display:block;}
+
+/* Cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;}
+.card{background:var(--card);padding:10px;border-radius:6px;}
+
+/* Forms */
+input,select,textarea{width:100%;padding:6px;margin:4px 0;background:#0d1117;color:#fff;border:1px solid #30363d;}
+
+/* Table */
+table{width:100%;border-collapse:collapse;}
+th,td{border:1px solid #30363d;padding:5px;text-align:center;white-space:nowrap;}
+
+/* Calendar */
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+.day{background:#21262d;padding:8px;border-radius:4px;min-height:70px;cursor:pointer;}
+.green{background:#14532d;}
+.red{background:#7f1d1d;}
+.gray{background:#374151;}
+
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;}
+.modal-content{background:#161b22;padding:15px;max-width:600px;width:90%;border-radius:6px;}
+</style>
+</head>
+<body>
+
+<button id="toggleSidebar">☰</button>
+
+<div class="sidebar" id="sidebar">
+  <button onclick="showSection('dashboard')">Dashboard</button>
+  <button onclick="showSection('add')">Add Trade</button>
+  <button onclick="showSection('history')">History</button>
+  <button onclick="showSection('calendar')">Calendar</button>
+  <button onclick="showSection('chart')">Chart</button>
+  <button onclick="showSection('settings')">Settings</button>
+</div>
+
+<div class="main" id="main">
+
+<!-- Dashboard -->
+<div id="dashboard" class="section active">
+<h2>Dashboard</h2>
+<div class="grid">
+  <div class="card">Capital: <span id="dCap">0</span></div>
+  <div class="card">Current Balance: <span id="dBal">0</span></div>
+  <div class="card">Daily DD Left: <span id="dDD">0</span></div>
+  <div class="card">Max DD Left: <span id="dMD">0</span></div>
+  <div class="card">Target Left: <span id="dTarget">0</span></div>
+  <div class="card">Payout: <span id="dPayout">0</span></div>
+  <div class="card">Largest Win: <span id="dWin">0</span></div>
+  <div class="card">Largest Loss: <span id="dLoss">0</span></div>
+  <div class="card">Most Strategy: <span id="dStrat">-</span></div>
+  <div class="card">Most Session: <span id="dSess">-</span></div>
+  <div class="card">Account %: <span id="dPct">0%</span></div>
+</div>
+</div>
+
+<!-- Add Trade -->
+<div id="add" class="section">
+<h2>Add Trade</h2>
+<input type="date" id="tDate">
+<input placeholder="Asset / Pair" id="tPair">
+<select id="tType"><option>Buy</option><option>Sell</option></select>
+<input type="number" placeholder="Lot Size" id="tLot">
+<input type="number" placeholder="Entry Price" id="tEntry">
+<input type="number" placeholder="Exit Price" id="tExit">
+<select id="tResult">
+  <option value="TP">TP</option>
+  <option value="SL">SL</option>
+  <option value="BE">BE</option>
+</select>
+<input placeholder="Strategy" id="tStrategy">
+<input placeholder="Session" id="tSession">
+<input placeholder="Duration" id="tDuration">
+<input placeholder="Mood" id="tPsy">
+<textarea placeholder="Notes" id="tNotes"></textarea>
+<button onclick="addTrade()">Save Trade</button>
+</div>
+
+<!-- History -->
+<div id="history" class="section">
+<h2>History</h2>
+<button onclick="exportCSV()">Export CSV</button>
+<div style="overflow-x:auto">
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Pair</th><th>Type</th><th>Entry</th><th>Exit</th>
+<th>TP/SL/BE</th><th>P/L</th><th>Strategy</th><th>Session</th>
+<th>Duration</th><th>Mood</th><th>Notes</th><th>Del</th>
+</tr>
+</thead>
+<tbody id="log"></tbody>
+</table>
+</div>
+</div>
+
+<!-- Calendar -->
+<div id="calendar" class="section">
+<button onclick="prevMonth()">◀</button>
+<span id="calTitle"></span>
+<button onclick="nextMonth()">▶</button>
+<div class="calendar" id="cal"></div>
+</div>
+
+<!-- Chart -->
+<div id="chart" class="section">
+<canvas id="plChart"></canvas>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="section">
+<h2>Settings</h2>
+<input placeholder="Capital" id="sCap">
+<input placeholder="Daily DD" id="sDD">
+<input placeholder="Max DD" id="sMD">
+<input placeholder="Target" id="sTarget">
+<input placeholder="Payout" id="sPayout">
+<button onclick="saveSettings()">Save</button>
+</div>
+
+</div>
+
+<div class="modal" id="modal">
+<div class="modal-content">
+<h3>Trades</h3>
+<div id="modalBody"></div>
+<button onclick="closeModal()">Close</button>
+</div>
+</div>
+
+<script>
+let trades=JSON.parse(localStorage.getItem("trades")||"[]");
+let settings=JSON.parse(localStorage.getItem("settings")||"{}");
+let calDate=new Date();
+let chart;
+
+const sidebar=document.getElementById('sidebar');
+const main=document.getElementById('main');
+const toggleBtn=document.getElementById('toggleSidebar');
+
+toggleBtn.addEventListener('click',()=>{sidebar.classList.toggle('show');main.classList.toggle('shifted');});
+document.querySelectorAll('.sidebar button').forEach(b=>{
+  b.addEventListener('click',()=>{sidebar.classList.remove('show');main.classList.remove('shifted');});
+});
+
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function addTrade(){
+  let pl=(tType.value==="Buy"?tExit.value-tEntry.value:tEntry.value-tExit.value)*tLot.value;
+  if(tResult.value==="SL") pl=-Math.abs(pl);
+  if(tResult.value==="BE") pl=0;
+  trades.push({
+    date:tDate.value,pair:tPair.value,type:tType.value,entry:+tEntry.value,
+    exit:+tExit.value,result:tResult.value,pl:+pl,
+    strategy:tStrategy.value,session:tSession.value,
+    duration:tDuration.value,psy:tPsy.value,notes:tNotes.value
+  });
+  localStorage.setItem("trades",JSON.stringify(trades));
+  renderAll();
+}
+
+function renderDashboard(){
+  let total=0,win=0,loss=0,strat={},sess={};
+  trades.forEach(t=>{
+    total+=t.pl; win=Math.max(win,t.pl); loss=Math.min(loss,t.pl);
+    strat[t.strategy]=(strat[t.strategy]||0)+1;
+    sess[t.session]=(sess[t.session]||0)+1;
+  });
+  let cap=+settings.cap||0;
+  dCap.textContent=cap;
+  dBal.textContent=cap+total;
+  dWin.textContent=win;
+  dLoss.textContent=loss;
+  dTarget.textContent=(settings.target||0)-total;
+  dDD.textContent=settings.dd||0;
+  dMD.textContent=settings.md||0;
+  dPayout.textContent=settings.payout||0;
+  dPct.textContent=((total/cap)*100||0).toFixed(2)+"%";
+  dStrat.textContent=Object.keys(strat).sort((a,b)=>strat[b]-strat[a])[0]||"-";
+  dSess.textContent=Object.keys(sess).sort((a,b)=>sess[b]-sess[a])[0]||"-";
+}
+
+function renderHistory(){
+  log.innerHTML="";
+  trades.forEach((t,i)=>{
+    log.innerHTML+=`<tr>
+    <td>${t.date}</td><td>${t.pair}</td><td>${t.type}</td>
+    <td>${t.entry}</td><td>${t.exit}</td><td>${t.result}</td>
+    <td>${t.pl}</td><td>${t.strategy}</td><td>${t.session}</td>
+    <td>${t.duration}</td><td>${t.psy}</td><td>${t.notes}</td>
+    <td><button onclick="del(${i})">X</button></td>
+    </tr>`;
+  });
+}
+
+function renderCalendar(){
+  cal.innerHTML="";
+  let y=calDate.getFullYear(),m=calDate.getMonth();
+  calTitle.textContent=calDate.toLocaleString('ar',{month:'long',year:'numeric'});
+  let map={};
+  trades.forEach(t=>map[t.date]=(map[t.date]||0)+t.pl);
+  let fd=new Date(y,m,1).getDay();
+  let dm=new Date(y,m+1,0).getDate();
+  for(let i=0;i<fd;i++) cal.innerHTML+=`<div></div>`;
+  for(let d=1;d<=dm;d++){
+    let ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let v=map[ds]||0;
+    let c=v>0?"green":v<0?"red":"gray";
+    cal.innerHTML+=`<div class="day ${c}" onclick="showDay('${ds}')">${d}<br>${v}</div>`;
+  }
+}
+
+function showDay(date){
+  modal.style.display="flex";
+  modalBody.innerHTML=trades.filter(t=>t.date===date).map(t=>`
+    <p>${t.pair} | ${t.type} | ${t.pl}</p>
+  `).join("")||"No trades";
+}
+function closeModal(){modal.style.display="none";}
+
+function renderChart(){
+  let sum=0,l=[],d=[];
+  trades.forEach(t=>{sum+=t.pl;l.push(t.date);d.push(sum);});
+  if(chart) chart.destroy();
+  chart=new Chart(plChart,{type:'line',data:{labels:l,datasets:[
+    {label:"Equity",data:d,borderColor:"#22c55e"},
+    {label:"Capital",data:d.map(()=>+settings.cap||0),borderColor:"#3b82f6"}
+  ]}});
+}
+
+function saveSettings(){
+  settings={cap:+sCap.value,dd:+sDD.value,md:+sMD.value,target:+sTarget.value,payout:+sPayout.value};
+  localStorage.setItem("settings",JSON.stringify(settings));
+  renderAll();
+}
+
+function exportCSV(){
+  let csv="Date,Pair,Type,Entry,Exit,Result,PL,Strategy,Session,Duration,Psychology,Notes\n";
+  trades.forEach(t=>{
+    csv+=`${t.date},${t.pair},${t.type},${t.entry},${t.exit},${t.result},${t.pl},${t.strategy},${t.session},${t.duration},${t.psy},${t.notes}\n`;
+  });
+  let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv]));
+  a.download="journal.csv";a.click();
+}
+
+function del(i){trades.splice(i,1);localStorage.setItem("trades",JSON.stringify(trades));renderAll();}
+function prevMonth(){calDate.setMonth(calDate.getMonth()-1);renderCalendar();}
+function nextMonth(){calDate.setMonth(calDate.getMonth()+1);renderCalendar();}
+
+function renderAll(){renderDashboard();renderHistory();renderCalendar();renderChart();}
+renderAll();
+</script>
+
+</body>
+</html>
